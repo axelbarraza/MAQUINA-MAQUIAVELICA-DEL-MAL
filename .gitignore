@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.env
+
+# Windows-specific
+Thumbs.db
+desktop.ini
+
+# IDEs
+.vscode/
+.idea/
+
+# Web junk
+node_modules/
+dist/
+.DS_Store
+selenium_data/
+logs/
+temp/
+*.log

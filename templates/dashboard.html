@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadFinder B2B — Panel de Control</title>
+    <link rel="stylesheet" href="/static/css/leadfinder.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* ═══ Dashboard Layout ═══ */
+        .sidebar {
+            width: 260px;
+            height: 100vh;
+            position: fixed;
+            left: 0; top: 0;
+            background: var(--bg-surface);
+            border-right: 1px solid var(--border-glass);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .main-content { margin-left: 260px; padding: 2rem; }
+
+        /* ═══ Map ═══ */
+        .map-container {
+            height: 380px;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            border: 1px solid var(--border-glass);
+            background: var(--bg-surface);
+        }
+        #map {
+            width: 100%; height: 100%;
+            z-index: 1;
+            filter: invert(90%) hue-rotate(180deg) brightness(0.7) contrast(1.1) saturate(0.3);
+        }
+
+        /* ═══ Lead Card ═══ */
+        .lead-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 1.25rem;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+        .lead-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 3px; height: 100%;
+            background: var(--gradient-primary);
+            opacity: 0;
+            transition: var(--transition);
+        }
+        .lead-card:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+        .lead-card:hover::before { opacity: 1; }
+
+        /* ═══ Nav ═══ */
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: var(--transition);
+            margin-bottom: 0.25rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .nav-link i { width: 18px; text-align: center; font-size: 0.95rem; }
+        .nav-link.active, .nav-link:hover {
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        /* ═══ Stat Card ═══ */
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            text-align: center;
+        }
+        .stat-card .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            font-family: 'Outfit', sans-serif;
+        }
+        .stat-card .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* ═══ Category Select Groups ═══ */
+        .cyber-input optgroup {
+            font-weight: 700;
+            color: var(--text-muted);
+            background: var(--bg-surface);
+        }
+
+        /* ═══ Loading ═══ */
+        .loading-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(11, 15, 26, 0.9);
+            backdrop-filter: blur(12px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .spinner {
+            width: 50px; height: 50px;
+            border: 3px solid var(--border-glass);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        input[type="range"] {
+            accent-color: var(--primary);
+            width: 100%;
+        }
+
+        /* ═══ Category Badge ═══ */
+        .cat-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: var(--radius-full);
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="cyber-bg"></div>
+
+    <!-- ═══════════ SIDEBAR ═══════════ -->
+    <div class="sidebar">
+        <div class="brand-logo mb-6" style="font-size: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-glass);">
+            <div class="brand-icon" style="width: 34px; height: 34px; font-size: 0.9rem;">
+                <i class="fas fa-crosshairs"></i>
+            </div>
+            <span class="text-gradient">LeadFinder</span>
+        </div>
+
+        <nav style="margin-top: 1.5rem; flex: 1;">
+            <a class="nav-link active" onclick="showSection('search')"><i class="fas fa-radar"></i> Escaneo</a>
+            <a class="nav-link" onclick="showSection('leads')"><i class="fas fa-database"></i> Prospectos</a>
+            <a class="nav-link" onclick="showSection('marketing')"><i class="fas fa-paper-plane"></i> Marketing</a>
+        </nav>
+
+        <div style="border-top: 1px solid var(--border-glass); padding-top: 1rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1rem;">
+                <div class="stat-card">
+                    <div class="stat-value text-gradient" id="totalLeadsCount">0</div>
+                    <div class="stat-label">Leads</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: var(--success);" id="contactableCount">0</div>
+                    <div class="stat-label">Contactables</div>
+                </div>
+            </div>
+            <button class="btn-outline" onclick="location.href='/'" style="width: 100%; border-color: rgba(248,113,113,0.3); color: var(--danger); font-size: 0.8rem; padding: 0.5rem;">
+                <i class="fas fa-power-off"></i> Cerrar Sesión
+            </button>
+        </div>
+    </div>
+
+    <!-- ═══════════ MAIN CONTENT ═══════════ -->
+    <div class="main-content">
+
+        <!-- ═══ SECTION: SEARCH ═══ -->
+        <section id="section-search">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+                <div class="glass-card">
+                    <h2 class="font-display mb-4" style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 36px; height: 36px; border-radius: 10px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-crosshairs" style="color: white; font-size: 0.9rem;"></i>
+                        </div>
+                        Radar de Negocios
+                    </h2>
+                    <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.5rem;">
+                        Ubicá el cursor en el mapa, elegí el rubro y escaneá. 
+                        El sistema usará Google Maps + IA para extraer datos reales.
+                    </p>
+
+                    <form id="searchForm" style="display: flex; flex-direction: column; gap: 1.25rem;">
+                        <div>
+                            <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem; display: block; font-weight: 500;">Rubro a Escanear</label>
+                            <select id="searchCategory" class="cyber-input">
+                                <optgroup label="⚡ DEPORTES">
+                                    <option value="futbol_sintetico">⚽ Canchas de Fútbol Sintético</option>
+                                    <option value="gimnasio">🏋️ Gimnasios y Crossfit</option>
+                                </optgroup>
+                                <optgroup label="💇 BELLEZA Y ESTÉTICA">
+                                    <option value="barberia">💈 Barberías</option>
+                                    <option value="peluqueria">✂️ Peluquerías</option>
+                                    <option value="manicuria">💅 Manicurías y Nail Art</option>
+                                </optgroup>
+                                <optgroup label="🏥 SALUD">
+                                    <option value="clinica">🏥 Clínicas y Consultorios</option>
+                                    <option value="dentista">🦷 Dentistas y Odontólogos</option>
+                                    <option value="psicologo">🧠 Psicólogos y Terapeutas</option>
+                                    <option value="veterinaria">🐾 Veterinarias y Pet Shops</option>
+                                </optgroup>
+                                <optgroup label="🍴 GASTRONOMÍA">
+                                    <option value="restaurante">🍴 Restaurantes y Parrillas</option>
+                                    <option value="fast_food">🍔 Comida Rápida y Delivery</option>
+                                    <option value="bar">🍺 Bares y Cervecerías</option>
+                                </optgroup>
+                                <optgroup label="🛒 COMERCIO">
+                                    <option value="supermercado">🛒 Supermercados y Almacenes</option>
+                                    <option value="ropa">👕 Tiendas de Ropa y Boutiques</option>
+                                    <option value="ferreteria">🔧 Ferreterías</option>
+                                </optgroup>
+                                <optgroup label="🔨 OFICIOS Y SERVICIOS">
+                                    <option value="carpinteria">🏠 Carpinterías y Mueblerías</option>
+                                    <option value="taller">🚗 Talleres Mecánicos</option>
+                                    <option value="lavadero">🚿 Lavaderos de Autos</option>
+                                    <option value="fotografia">📸 Estudios de Fotografía</option>
+                                    <option value="academia">🎓 Academias e Institutos</option>
+                                </optgroup>
+                                <optgroup label="🏨 ALOJAMIENTO">
+                                    <option value="hotel">🏨 Hoteles y Cabañas</option>
+                                </optgroup>
+                                <optgroup label="🤝 SOCIAL Y POLÍTICO">
+                                    <option value="ong">🤝 ONGs y Fundaciones</option>
+                                    <option value="partido_politico">🏛️ Partidos Políticos</option>
+                                    <option value="gremio">👷 Gremios y Sindicatos</option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <div class="input-group">
+                            <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem; display: block; font-weight: 500;">Zona de Escaneo</label>
+                            <input type="text" id="searchLocation" class="cyber-input" readonly placeholder="Mové el mapa para seleccionar zona...">
+                        </div>
+
+                        <div>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.4rem;">
+                                <span style="color: var(--text-muted); font-weight: 500;">Radio de Escaneo</span>
+                                <span id="radiusValue" class="text-gradient" style="font-weight: 700;">5 km</span>
+                            </div>
+                            <input type="range" id="radiusInput" min="1" max="50" value="5">
+                        </div>
+
+                        <button type="submit" class="btn-cyber pulse" id="btnSearch" style="width: 100%;">
+                            <i class="fas fa-satellite-dish"></i> Iniciar Escaneo
+                        </button>
+                    </form>
+                </div>
+
+                <div class="map-container">
+                    <div id="map"></div>
+                </div>
+            </div>
+
+            <div id="searchResults" class="hidden">
+                <h3 class="font-display mb-4" style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 4px; height: 24px; border-radius: 2px; background: var(--gradient-primary);"></div>
+                    Nuevos Prospectos Detectados
+                </h3>
+                <div class="grid-features" id="newLeadsGrid" style="margin-top: 0;"></div>
+            </div>
+            
+            <button onclick="resetDatabase()" style="background: transparent; border: none; color: var(--text-dim); font-size: 0.7rem; cursor: pointer; margin-top: 2rem; transition: var(--transition);" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-dim)'">
+                <i class="fas fa-trash"></i> Resetear Base de Datos
+            </button>
+        </section>
+
+        <!-- ═══ SECTION: MARKETING ═══ -->
+        <section id="section-marketing" class="hidden">
+            <h2 class="font-display mb-4" style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 36px; height: 36px; border-radius: 10px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-paper-plane" style="color: white; font-size: 0.9rem;"></i>
+                </div>
+                Campañas de Marketing
+            </h2>
+            <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 2rem;">
+                <div class="glass-card">
+                    <form id="marketingForm">
+                        <div class="mb-4">
+                            <label class="font-display" style="display: block; margin-bottom: 1rem;">1. Canal de Venta</label>
+                            <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
+                                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                    <input type="radio" name="plataforma" value="whatsapp" checked>
+                                    <i class="fab fa-whatsapp" style="color: #25d366;"></i> Solo WhatsApp
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                    <input type="radio" name="plataforma" value="omnichannel">
+                                    <span style="color: var(--primary); font-weight: bold;"><i class="fab fa-instagram" style="color: #E1306C;"></i> + <i class="fab fa-whatsapp" style="color: #25d366;"></i> Modo Omnicanal</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="font-display" style="display: block; margin-bottom: 0.5rem;">2. Público Objetivo</label>
+                            <select id="targetAudience" class="cyber-input" onchange="toggleTestInput()">
+                                <option value="pendientes">Prospectos Pendientes (Sin contacto)</option>
+                                <option value="todos">Toda la base de datos</option>
+                                <option value="test">🧪 Modo Test (Enviar a mis números)</option>
+                            </select>
+                            
+                            <div id="testInputGroup" class="hidden" style="margin-top: 1rem; border: 1px dashed var(--border-hover); padding: 1rem; border-radius: var(--radius-sm);">
+                                <input type="text" id="testPhone1" class="cyber-input mb-4" placeholder="WhatsApp Prueba 1 (ej: 549...)">
+                                <input type="text" id="testPhone2" class="cyber-input" placeholder="WhatsApp Prueba 2">
+                            </div>
+
+                            <div id="randomSendGroup" class="hidden" style="margin-top: 1rem;">
+                                <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+                                    <span style="color: var(--text-muted);">Límite de envíos</span>
+                                    <span id="randomCountLabel" class="text-gradient" style="font-weight: 600;">0 / 0</span>
+                                </div>
+                                <input type="range" id="randomCountSlider" min="1" max="100" value="10">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="font-display" style="display: block; margin-bottom: 0.5rem;">3. Mensaje de Venta</label>
+                            <textarea id="msgBody" rows="8" class="cyber-input" style="resize: none;">¡Hola {nombre}! 
+
+Te escribo porque vi tu negocio y me pareció muy interesante. Tengo una propuesta que creo puede ayudarte a crecer.
+
+¿Tenés un minuto para que te cuente? ⚡</textarea>
+                            <p style="font-size: 0.7rem; color: var(--text-dim); margin-top: 0.5rem;">
+                                Usá <strong>{nombre}</strong> para personalizar. El bot alternará saludos automáticamente.
+                            </p>
+                        </div>
+
+                        <div class="mb-4" style="display: none;"> <input type="checkbox" id="addGreeting" checked> </div>
+
+                        <div class="mb-4">
+                            <label class="font-display" style="display: block; margin-bottom: 0.5rem;">4. Imagen o Flyer (Opcional)</label>
+                            <div style="border: 2px dashed var(--border-glass); padding: 1.25rem; text-align: center; cursor: pointer; border-radius: var(--radius-sm); transition: var(--transition);" 
+                                 onclick="document.getElementById('imageFile').click()"
+                                 onmouseover="this.style.borderColor='var(--primary)'"
+                                 onmouseout="this.style.borderColor='var(--border-glass)'">
+                                <i class="fas fa-cloud-upload-alt" style="font-size: 1.5rem; color: var(--text-dim);"></i>
+                                <p id="fileName" style="font-size: 0.8rem; margin-top: 0.4rem; color: var(--text-muted);">Adjuntar imagen o flyer</p>
+                            </div>
+                            <input type="file" id="imageFile" accept="image/*" style="display: none;">
+                        </div>
+
+                        <button type="submit" class="btn-cyber" style="width: 100%; padding: 1rem;">
+                            <i class="fas fa-paper-plane"></i> Lanzar Campaña
+                        </button>
+                    </form>
+                </div>
+
+                <div class="glass-card" style="background: rgba(0,0,0,0.3);">
+                    <h3 class="font-display mb-4" style="font-size: 1rem;">Preview del Mensaje</h3>
+                    <div style="background: #075E54; padding: 10px; border-radius: 8px 8px 0 0; font-size: 0.8rem; display: flex; align-items: center; gap: 8px; color: white;">
+                        <i class="fab fa-whatsapp"></i> WhatsApp Preview
+                    </div>
+                    <div style="background: #e5ddd5; padding: 1.25rem; min-height: 280px; border-radius: 0 0 8px 8px; color: black;">
+                        <div style="background: white; padding: 10px; border-radius: 8px; max-width: 90%; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                            <img id="previewImg" style="width: 100%; border-radius: 4px; margin-bottom: 5px; display: none;">
+                            <div id="previewText" style="font-size: 0.85rem; white-space: pre-wrap;"></div>
+                            <div style="text-align: right; font-size: 0.6rem; color: #999; margin-top: 5px;">12:00 ✓✓</div>
+                        </div>
+                    </div>
+
+                    <div id="marketingLog" style="margin-top: 1.5rem; background: rgba(0,0,0,0.6); color: var(--primary); font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; padding: 1rem; border-radius: var(--radius-sm); max-height: 150px; overflow-y: auto; border: 1px solid var(--border-glass);">
+                        > Sistema LeadFinder listo...
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ SECTION: LEADS ═══ -->
+        <section id="section-leads" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h2 class="font-display" style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-database" style="color: white; font-size: 0.9rem;"></i>
+                    </div>
+                    Base de Prospectos
+                </h2>
+                <div style="display: flex; gap: 0.75rem;">
+                    <select id="filterCategory" class="cyber-input" style="width: auto; padding: 0.5rem 2rem 0.5rem 0.75rem; font-size: 0.85rem;" onchange="loadLeads()">
+                        <option value="">Todos los rubros</option>
+                    </select>
+                    <button class="btn-outline" onclick="loadLeads()" style="padding: 0.5rem 1rem; font-size: 0.85rem;"><i class="fas fa-sync"></i> Refrescar</button>
+                    <button class="btn-outline" onclick="exportCSV()" style="padding: 0.5rem 1rem; font-size: 0.85rem;"><i class="fas fa-download"></i> CSV</button>
+                </div>
+            </div>
+            
+            <div class="grid-features" id="allLeadsGrid" style="margin-top: 0;"></div>
+        </section>
+    </div>
+
+    <!-- Loader -->
+    <div id="loader" class="loading-overlay hidden">
+        <div style="text-align: center;">
+            <div class="spinner" style="margin: 0 auto 1.5rem;"></div>
+            <h2 class="font-display" id="loaderText" style="color: var(--primary); font-size: 1.3rem;"></h2>
+            <p id="loaderSub" style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;"></p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ═══════════════════════════════════════════
+        // CORE ENGINE
+        // ═══════════════════════════════════════════
+        let leads = [];
+        let map = null;
+        let searchCircle = null;
+        let currentCenter = { lat: -34.6037, lng: -58.3816 };
+        let currentRadiusKm = 5;
+
+        // Category display config
+        const CATEGORIES = {
+            futbol_sintetico: { icon: '⚽', label: 'Canchas', color: '#34D399', group: 'Deportes' },
+            gimnasio: { icon: '🏋️', label: 'Gimnasios', color: '#34D399', group: 'Deportes' },
+            barberia: { icon: '💈', label: 'Barberías', color: '#F472B6', group: 'Belleza' },
+            peluqueria: { icon: '✂️', label: 'Peluquerías', color: '#F472B6', group: 'Belleza' },
+            manicuria: { icon: '💅', label: 'Manicurías', color: '#F472B6', group: 'Belleza' },
+            clinica: { icon: '🏥', label: 'Clínicas', color: '#60A5FA', group: 'Salud' },
+            dentista: { icon: '🦷', label: 'Dentistas', color: '#60A5FA', group: 'Salud' },
+            psicologo: { icon: '🧠', label: 'Psicólogos', color: '#A78BFA', group: 'Salud' },
+            veterinaria: { icon: '🐾', label: 'Veterinarias', color: '#60A5FA', group: 'Salud' },
+            restaurante: { icon: '🍴', label: 'Restaurantes', color: '#FB923C', group: 'Gastronomía' },
+            fast_food: { icon: '🍔', label: 'Comida Rápida', color: '#FB923C', group: 'Gastronomía' },
+            bar: { icon: '🍺', label: 'Bares', color: '#FB923C', group: 'Gastronomía' },
+            supermercado: { icon: '🛒', label: 'Supermercados', color: '#4ADE80', group: 'Comercio' },
+            ropa: { icon: '👕', label: 'Ropa', color: '#F472B6', group: 'Comercio' },
+            ferreteria: { icon: '🔧', label: 'Ferreterías', color: '#94A3B8', group: 'Comercio' },
+            carpinteria: { icon: '🏠', label: 'Carpinterías', color: '#D97706', group: 'Servicios' },
+            taller: { icon: '🚗', label: 'Talleres', color: '#94A3B8', group: 'Servicios' },
+            lavadero: { icon: '🚿', label: 'Lavaderos', color: '#22D3EE', group: 'Servicios' },
+            fotografia: { icon: '📸', label: 'Fotografía', color: '#E879F9', group: 'Servicios' },
+            academia: { icon: '🎓', label: 'Academias', color: '#FBBF24', group: 'Servicios' },
+            hotel: { icon: '🏨', label: 'Hoteles', color: '#818CF8', group: 'Alojamiento' },
+            ong: { icon: '🤝', label: 'ONGs', color: '#FBBF24', group: 'Social' },
+            partido_politico: { icon: '🏛️', label: 'Partidos', color: '#94A3B8', group: 'Social' },
+            gremio: { icon: '👷', label: 'Gremios', color: '#F97316', group: 'Social' }
+        };
+
+        // ═══ Navigation ═══
+        function showSection(name) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            document.getElementById(`section-${name}`).classList.remove('hidden');
+            document.querySelector(`[onclick="showSection('${name}')"]`).classList.add('active');
+            
+            if (name === 'search') setTimeout(() => { if (map) map.invalidateSize(); else initMap(); }, 200);
+            if (name === 'leads') loadLeads();
+        }
+
+        // ═══ Map ═══
+        function initMap() {
+            if (map) return;
+            map = L.map('map', { zoomControl: false }).setView([currentCenter.lat, currentCenter.lng], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            
+            map.on('move', () => {
+                const center = map.getCenter();
+                currentCenter = center;
+                updateMapCircle();
+                document.getElementById('searchLocation').value = `${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}`;
+            });
+            updateMapCircle();
+            // Pre-fill coordinates on init
+            document.getElementById('searchLocation').value = `${currentCenter.lat.toFixed(4)}, ${currentCenter.lng.toFixed(4)}`;
+        }
+
+        function updateMapCircle() {
+            if (!map) return;
+            if (searchCircle) map.removeLayer(searchCircle);
+            searchCircle = L.circle(map.getCenter(), {
+                color: '#818CF8', fillColor: '#818CF8', fillOpacity: 0.08, weight: 1.5,
+                radius: currentRadiusKm * 1000,
+                dashArray: '5, 5'
+            }).addTo(map);
+        }
+
+        document.getElementById('radiusInput').addEventListener('input', (e) => {
+            currentRadiusKm = e.target.value;
+            document.getElementById('radiusValue').textContent = `${currentRadiusKm} km`;
+            updateMapCircle();
+        });
+
+        // ═══ Search ═══
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSearch');
+            const cat = document.getElementById('searchCategory').value;
+            const catInfo = CATEGORIES[cat] || { icon: '🔍', label: cat };
+            btn.disabled = true;
+            showLoader(true, `Escaneando ${catInfo.icon} ${catInfo.label}...`, "Extrayendo datos reales con IA...");
+
+            const ubicacion = document.getElementById('searchLocation').value;
+            if (!ubicacion || ubicacion === 'Mové el mapa para seleccionar zona...') {
+                alert('Mové el mapa para seleccionar una zona primero.');
+                btn.disabled = false;
+                showLoader(false);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('ubicacion', ubicacion);
+            formData.append('radio_km', currentRadiusKm);
+            formData.append('categoria', cat);
+            formData.append('lat', currentCenter.lat);
+            formData.append('lng', currentCenter.lng);
+
+            try {
+                const res = await fetch('/api/leads/buscar', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.success) {
+                    renderLeads(data.data, 'newLeadsGrid');
+                    document.getElementById('searchResults').classList.remove('hidden');
+                    updateStats();
+                } else {
+                    alert(data.message || data.detail || "Error en la búsqueda");
+                }
+            } catch (err) { 
+                console.error("Search error:", err);
+                alert("Error de conexión: " + err.message); 
+            }
+            finally { showLoader(false); btn.disabled = false; }
+        });
+
+        // ═══ Load & Render Leads ═══
+        async function loadLeads() {
+            const res = await fetch('/api/leads');
+            const data = await res.json();
+            if (data.success) {
+                leads = data.data;
+                
+                // Filter by category if selected
+                const filterCat = document.getElementById('filterCategory').value;
+                let filtered = leads;
+                if (filterCat) {
+                    filtered = leads.filter(l => l.categoria === filterCat);
+                }
+                
+                renderLeads(filtered, 'allLeadsGrid');
+                updateStats();
+                populateFilterCategories();
+            }
+        }
+
+        function populateFilterCategories() {
+            const select = document.getElementById('filterCategory');
+            const cats = [...new Set(leads.map(l => l.categoria).filter(Boolean))];
+            // Keep first option
+            select.innerHTML = '<option value="">Todos los rubros</option>';
+            cats.forEach(c => {
+                const info = CATEGORIES[c] || { icon: '📋', label: c };
+                select.innerHTML += `<option value="${c}">${info.icon} ${info.label}</option>`;
+            });
+        }
+
+        function getCatBadge(categoria) {
+            const info = CATEGORIES[categoria] || null;
+            if (!info) return '';
+            return `<span class="cat-badge" style="background: ${info.color}15; color: ${info.color}; border: 1px solid ${info.color}30;">${info.icon} ${info.label}</span>`;
+        }
+
+        function renderLeads(data, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            if (data.length === 0) {
+                container.innerHTML = `
+                    <div style="grid-column:1/-1; text-align:center; padding: 3rem; color:var(--text-dim);">
+                        <i class="fas fa-inbox" style="font-size: 2.5rem; margin-bottom: 1rem; display: block;"></i>
+                        <p>Sin prospectos. Lanzá un escaneo para empezar.</p>
+                    </div>`;
+                return;
+            }
+            data.forEach(l => {
+                const card = document.createElement('div');
+                card.className = 'lead-card animate-fade';
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem;">
+                        <h4 class="font-display" style="color:var(--text-main); font-size:0.95rem; line-height:1.3;">${l.nombre}</h4>
+                        <span style="color:#ffd700; font-size:0.75rem; white-space:nowrap; margin-left:0.5rem;">${l.calificacion || '—'} <i class="fas fa-star"></i></span>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--text-dim); margin-bottom:0.75rem;"><i class="fas fa-location-dot"></i> ${l.direccion || l.ciudad || '—'}</p>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.75rem;">
+                        ${getCatBadge(l.categoria)}
+                        ${l.whatsapp ? '<span class="badge badge-green">WhatsApp</span>' : ''}
+                        ${l.email ? '<span class="badge badge-blue">Email</span>' : ''}
+                        ${l.marketing_enviado ? '<span class="badge badge-primary">Enviado</span>' : ''}
+                        ${l.resumen ? '<span class="badge" style="background:rgba(255,255,255,0.05); color:var(--text-muted); border:1px solid var(--border-glass)">IA</span>' : ''}
+                    </div>
+                    ${l.resumen ? `<p style="font-size:0.72rem; color:var(--text-dim); font-style:italic; margin-bottom:0.75rem; border-left:2px solid var(--primary); padding-left:0.5rem; line-height:1.5;">"${l.resumen.substring(0, 90)}${l.resumen.length > 90 ? '...' : ''}"</p>` : ''}
+                    <div style="display:flex; gap:0.75rem; border-top:1px solid var(--border-glass); padding-top:0.75rem;">
+                        ${l.whatsapp ? `<a href="${l.whatsapp}" target="_blank" style="color:#25d366; transition: var(--transition-fast);" title="WhatsApp" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'"><i class="fab fa-whatsapp"></i></a>` : ''}
+                        ${l.socials?.instagram ? `<a href="${l.socials.instagram}" target="_blank" style="color:#E1306C;" title="Instagram" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'"><i class="fab fa-instagram"></i></a>` : ''}
+                        ${l.socials?.facebook ? `<a href="${l.socials.facebook}" target="_blank" style="color:#1877F2;" title="Facebook" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'"><i class="fab fa-facebook"></i></a>` : ''}
+                        ${l.socials?.tiktok ? `<a href="${l.socials.tiktok}" target="_blank" style="color:#fff;" title="TikTok" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'"><i class="fab fa-tiktok"></i></a>` : ''}
+                        ${l.sitio_web ? `<a href="${l.sitio_web}" target="_blank" style="color:var(--text-muted);" title="Web" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'"><i class="fas fa-globe"></i></a>` : ''}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function updateStats() {
+            const res = await fetch('/api/leads/estadisticas');
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('totalLeadsCount').textContent = data.data.total_leads;
+                document.getElementById('contactableCount').textContent = data.data.contactables;
+            }
+        }
+
+        function showLoader(show, text, sub) {
+            document.getElementById('loader').classList.toggle('hidden', !show);
+            if (text) document.getElementById('loaderText').textContent = text;
+            if (sub) document.getElementById('loaderSub').textContent = sub;
+        }
+
+        // ═══ Preview ═══
+        const msgBody = document.getElementById('msgBody');
+        const previewText = document.getElementById('previewText');
+        msgBody.addEventListener('input', () => {
+            previewText.textContent = msgBody.value.replace('{nombre}', 'Mundo Fitness');
+        });
+        previewText.textContent = msgBody.value.replace('{nombre}', 'Mundo Fitness');
+
+        document.getElementById('imageFile').addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                document.getElementById('fileName').textContent = file.name;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('previewImg').src = e.target.result;
+                    document.getElementById('previewImg').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // ═══ Marketing Submit ═══
+        document.getElementById('marketingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const log = document.getElementById('marketingLog');
+            log.innerHTML += '<div>> Iniciando campaña LeadFinder...</div>';
+            
+            const formData = new FormData();
+            formData.append('message', msgBody.value);
+            formData.append('plataforma', document.querySelector('input[name="plataforma"]:checked').value);
+            formData.append('filtro', document.getElementById('targetAudience').value);
+            formData.append('add_greeting', true);
+            
+            if (document.getElementById('targetAudience').value === 'test') {
+                formData.append('test_phone_1', document.getElementById('testPhone1').value);
+                formData.append('test_phone_2', document.getElementById('testPhone2').value);
+            } else {
+                formData.append('max_envios', document.getElementById('randomCountSlider').value);
+            }
+            
+            const file = document.getElementById('imageFile').files[0];
+            if (file) formData.append('image', file);
+
+            try {
+                const res = await fetch('/api/marketing/send', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.success) {
+                    log.innerHTML += '<div style="color:var(--success)"> ✅ Campaña lanzada. Revisar Chrome.</div>';
+                    alert(data.message);
+                } else {
+                    log.innerHTML += `<div style="color:var(--danger)"> ❌ ${data.message}</div>`;
+                }
+            } catch (err) { log.innerHTML += '<div style="color:var(--danger)"> ❌ Error de conexión.</div>'; }
+        });
+
+        async function toggleTestInput() {
+            const audience = document.getElementById('targetAudience').value;
+            const testGroup = document.getElementById('testInputGroup');
+            const randomGroup = document.getElementById('randomSendGroup');
+            const slider = document.getElementById('randomCountSlider');
+            const label = document.getElementById('randomCountLabel');
+
+            testGroup.classList.toggle('hidden', audience !== 'test');
+            
+            if (audience === 'pendientes' || audience === 'todos') {
+                randomGroup.classList.remove('hidden');
+                try {
+                    const res = await fetch(`/api/leads/available-count?filtro=${audience}`);
+                    const data = await res.json();
+                    if (data.success) {
+                        slider.max = data.count || 1;
+                        slider.value = Math.min(10, data.count);
+                        label.textContent = `${slider.value} / ${data.count} prospectos disponibles`;
+                    }
+                } catch (e) { console.error("Error fetching count", e); }
+            } else {
+                randomGroup.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('randomCountSlider').addEventListener('input', (e) => {
+            const val = e.target.value;
+            const max = e.target.max;
+            document.getElementById('randomCountLabel').textContent = `${val} / ${max} prospectos disponibles`;
+        });
+
+        async function resetDatabase() {
+            if (confirm("¿Limpiar toda la base de datos? Se borrarán todos los prospectos.")) {
+                await fetch('/api/system/reset', { method: 'DELETE' });
+                location.reload();
+            }
+        }
+
+        function exportCSV() {
+            let csv = "Nombre,Telefono,Email,Direccion,Ciudad,Categoria,Web,Instagram\n";
+            leads.forEach(l => {
+                csv += `"${l.nombre}","${l.telefono || ''}","${l.email || ''}","${l.direccion || ''}","${l.ciudad || ''}","${l.categoria || ''}","${l.sitio_web || ''}","${l.socials?.instagram || ''}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'leadfinder_prospectos.csv'; a.click();
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            loadLeads();
+        });
+    </script>
+</body>
+</html>

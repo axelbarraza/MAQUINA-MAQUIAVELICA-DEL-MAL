@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadFinder B2B — Motor de Prospección Multi-Rubro</title>
+    <meta name="description" content="Plataforma de prospección B2B automatizada. Escaneá negocios reales en Google Maps, enriquecé datos con IA y lanzá campañas de marketing masivo.">
+    <link rel="stylesheet" href="/static/css/leadfinder.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+    <div class="cyber-bg"></div>
+
+    <div class="container" style="min-height: 100vh; display: flex; flex-direction: column; justify-content: center;">
+        <div class="grid-main" style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 4rem; align-items: center;">
+            
+            <!-- Hero -->
+            <div class="hero-content animate-slide">
+                <div class="brand-logo mb-6" style="font-size: 2rem;">
+                    <div class="brand-icon pulse" style="width: 52px; height: 52px; font-size: 1.3rem;">
+                        <i class="fas fa-crosshairs"></i>
+                    </div>
+                    <span class="text-gradient">LeadFinder B2B</span>
+                </div>
+                
+                <h1 style="font-size: 3.2rem; line-height: 1.08; margin-bottom: 1.5rem;">
+                    Tu Máquina de<br><span class="text-gradient">Prospección Comercial</span>
+                </h1>
+                
+                <p style="font-size: 1.15rem; color: var(--text-muted); margin-bottom: 2.5rem; max-width: 520px; line-height: 1.7;">
+                    Escaneá negocios reales de cualquier rubro en Google Maps. Enriquecé datos con IA. Lanzá campañas de marketing masivo. Todo en un solo panel.
+                </p>
+
+                <div class="features-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+                    <div class="feature-small" style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--primary-soft); display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-layer-group" style="color: var(--primary); font-size: 0.85rem;"></i>
+                        </div>
+                        <span>20+ Rubros</span>
+                    </div>
+                    <div class="feature-small" style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-satellite-dish" style="color: var(--accent); font-size: 0.85rem;"></i>
+                        </div>
+                        <span>Scraping Potente</span>
+                    </div>
+                    <div class="feature-small" style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--success-soft); display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-robot" style="color: var(--success); font-size: 0.85rem;"></i>
+                        </div>
+                        <span>IA Enrichment</span>
+                    </div>
+                    <div class="feature-small" style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--warn-soft); display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-paper-plane" style="color: var(--warn); font-size: 0.85rem;"></i>
+                        </div>
+                        <span>Marketing Masivo</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Login Card -->
+            <div class="glass-card login-box animate-fade" style="padding: 2.5rem;">
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <div style="width: 56px; height: 56px; border-radius: 16px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; box-shadow: var(--shadow-glow);">
+                        <i class="fas fa-lock" style="color: white; font-size: 1.3rem;"></i>
+                    </div>
+                    <h2 class="font-display" style="font-size: 1.6rem; margin-bottom: 0.4rem;">Acceso al Panel</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">LeadFinder B2B v5.0</p>
+                </div>
+
+                <form id="loginForm" style="display: flex; flex-direction: column; gap: 1.25rem;">
+                    <div class="input-group">
+                        <label style="display: block; margin-bottom: 0.4rem; font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Usuario</label>
+                        <input type="text" id="username" class="cyber-input" placeholder="admin" value="admin" required>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label style="display: block; margin-bottom: 0.4rem; font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Contraseña</label>
+                        <input type="password" id="password" class="cyber-input" placeholder="••••••••" value="admin123" required>
+                    </div>
+
+                    <button type="submit" class="btn-cyber" style="width: 100; margin-top: 0.5rem; padding: 1rem;">
+                        Iniciar Sesión <i class="fas fa-arrow-right"></i>
+                    </button>
+                </form>
+
+                <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-glass); text-align: center;">
+                    <p style="font-size: 0.75rem; color: var(--text-dim);">
+                        <i class="fas fa-shield-halved"></i> Credenciales: admin / admin123
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            if(u === 'admin' && p === 'admin123') {
+                window.location.href = '/dashboard';
+            } else {
+                alert('Credenciales incorrectas');
+            }
+        });
+    </script>
+
+    <style>
+        .feature-small span { font-size: 0.9rem; font-weight: 500; color: var(--text-main); }
+        
+        @media (max-width: 900px) {
+            .grid-main {
+                grid-template-columns: 1fr !important;
+                gap: 2rem !important;
+                padding-top: 2rem;
+            }
+            .hero-content { text-align: center; }
+            .hero-content h1 { font-size: 2.2rem !important; }
+            .features-grid { justify-items: center; }
+            .hero-content p { margin-left: auto; margin-right: auto; }
+        }
+    </style>
+</body>
+</html>
